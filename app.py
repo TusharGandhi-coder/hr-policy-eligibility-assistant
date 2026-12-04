@@ -32,6 +32,5 @@ def ask_question(request: QuestionRequest):
 
     return {
         "question": request.question,
-        "answer": result["answer"],
-        "sources": result["sources"]
+        "answer": result 
     }
