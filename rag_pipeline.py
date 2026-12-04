@@ -1,37 +1,48 @@
+
 import os
+from pathlib import Path
+
 import faiss
 import numpy as np
 import pandas as pd
 
-from sentence_transformers import SentenceTransformer
 from google import genai
 from dotenv import load_dotenv
 
-# Load API key
-load_dotenv()
+# Project paths
+BASE_DIR = Path(__file__).resolve().parent
+DATA_DIR = BASE_DIR / "Data"
 
-client = genai.Client(
-    api_key=os.getenv("GEMINI_API_KEY")
-)
+# Load environment variables
+load_dotenv(BASE_DIR / ".env")
 
-# Load saved data
-index = faiss.read_index("Data/hr_policy.index")
-chunks_df = pd.read_csv("Data/hr_chunks.csv")
+# Load saved policy data
+index = faiss.read_index(str(DATA_DIR / "hr_policy.index"))
+chunks_df = pd.read_csv(DATA_DIR / "hr_chunks.csv")
 
-# Load embedding model
-model = SentenceTransformer("all-MiniLM-L6-v2")
+# Initialize these only when needed
+model = None
+client = None
 
 
 def ask_hr_question(question):
+    global model, client
+
+    # Load embedding model only when first question arrives
+    if model is None:
+        from sentence_transformers import SentenceTransformer
+        model = SentenceTransformer("all-MiniLM-L6-v2")
+
+    # Initialize Gemini client only when needed
+    if client is None:
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            raise ValueError("GEMINI_API_KEY is missing")
+        client = genai.Client(api_key=api_key)
 
     # Convert question into embedding
     query_embedding = model.encode([question])
-
-    query_embedding = np.asarray(
-        query_embedding,
-        dtype="float32"
-    )
-
+    query_embedding = np.asarray(query_embedding, dtype="float32")
     faiss.normalize_L2(query_embedding)
 
     # Retrieve top 3 relevant chunks
@@ -47,38 +58,35 @@ def ask_hr_question(question):
 
         retrieved_chunks.append(
             f"""
-            Policy ID: {result['policy_id']}
-            Policy Name: {result['policy_name']}
-            Policy Text: {result['text']}
-            """
+Policy ID: {result['policy_id']}
+Policy Name: {result['policy_name']}
+Policy Text: {result['text']}
+"""
         )
 
     context = "\n".join(retrieved_chunks)
 
-    # Ask Gemini using retrieved policy context
     prompt = f"""
-    You are an HR policy assistant.
+You are an HR policy assistant.
+Answer using ONLY the policy information below.
 
-    Answer the employee's question using ONLY the
-    policy information provided below.
+If information is unavailable, clearly say the handbook
+does not provide enough information.
 
-    If the answer is not available in the provided
-    information, clearly say that the handbook does
-    not provide enough information.
+Do not invent rules, benefits, or eligibility.
 
-    Do not invent rules, benefits, or eligibility.
+POLICY INFORMATION:
+{context}
 
-    POLICY INFORMATION:
-    {context}
+EMPLOYEE QUESTION:
+{question}
 
-    EMPLOYEE QUESTION:
-    {question}
+Give a simple and clear answer.
+"""
 
-    Give a simple and clear answer.
-    """
     response = client.interactions.create(
-    model="gemini-3.5-flash-lite",
-    input=prompt
+        model="gemini-3.5-flash-lite",
+        input=prompt
     )
 
     return {
