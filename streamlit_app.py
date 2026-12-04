@@ -1,4 +1,4 @@
-
+import os
 import streamlit as st
 import requests
 
@@ -180,7 +180,7 @@ if question:
 
             try:
                 response = requests.post(
-                    "http://127.0.0.1:8000/ask",
+                    os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/") + "/ask",
                     json={"question": question},
                     timeout=120
                 )
