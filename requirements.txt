@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+streamlit
+requests
+pandas
+numpy
+sentence-transformers
+faiss-cpu
+google-genai
+python-dotenv
+pymupdf
