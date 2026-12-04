@@ -15,8 +15,8 @@ client = genai.Client(
 )
 
 # Load saved data
-index = faiss.read_index("data/hr_policy.index")
-chunks_df = pd.read_csv("data/hr_chunks.csv")
+index = faiss.read_index("Data/hr_policy.index")
+chunks_df = pd.read_csv("Data/hr_chunks.csv")
 
 # Load embedding model
 model = SentenceTransformer("all-MiniLM-L6-v2")
